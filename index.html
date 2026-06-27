@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bridge Disagreement Finder · Duke 2/1</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<style>
+:root{
+  --bg:#eceee9; --paper:#fbfbf8; --ink:#262521; --ink2:#5d5b54; --ink3:#8d8a80;
+  --line:#e0e0d8; --line2:#d2d2c8;
+  --felt:#15694a; --felt-d:#0f4f37; --feltbg:#15694a14;
+  --red:#bf3a2f; --amber:#a85a12; --violet:#6d28d9; --rose:#b4291f;
+  --pending:#9a978d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;}
+.mono,.hand-cards,.abid,.rbids,.picked b,.ransbid,.box,.codebox,.nav-n,.prog-n{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0}
+.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--felt);font-weight:700}
+.eyebrow.sm{font-size:10px;letter-spacing:.2em}
+
+/* gate */
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.gate-card{max-width:430px;width:100%;background:var(--paper);border:1px solid var(--line);
+  border-radius:16px;padding:34px 30px;box-shadow:0 1px 3px #0000000a;text-align:center}
+.gate-card h1{font-size:30px;margin:10px 0 0}
+.sub{color:var(--ink2);font-size:14px;line-height:1.55;margin:12px 0 0}
+.who{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3);margin:26px 0 12px;text-align:left}
+.who-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.who-btn{padding:16px;border:2px solid var(--line2);background:var(--paper);border-radius:11px;
+  font-weight:600;font-size:15px;color:var(--ink);transition:.15s}
+.who-btn:hover{border-color:var(--felt);background:var(--feltbg)}
+.fine{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:18px;text-align:left}
+.fine b{color:var(--ink2)}
+
+/* layout */
+.wrap{max-width:680px;margin:0 auto;padding:22px 16px 60px}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.whoami{color:var(--ink3);font-size:12px;margin-top:3px}
+.whoami b{color:var(--ink2)}
+.hdr-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.notes-link{font-size:12px;color:var(--felt);text-decoration:none;font-weight:600;border-bottom:1px solid #15694a44;padding-bottom:1px}
+.notes-link:hover{border-color:var(--felt)}
+.tabs{display:flex;gap:3px;background:#e3e4de;border-radius:10px;padding:3px}
+.tab{border:0;background:transparent;color:var(--ink2);font-size:13.5px;font-weight:600;
+  padding:6px 13px;border-radius:8px;transition:.12s}
+.tab.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px #0000000f}
+
+/* chips */
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1px solid var(--line2);background:var(--paper);color:var(--ink2);font-size:12.5px;
+  font-weight:600;padding:6px 12px;border-radius:20px;transition:.12s}
+.chip.on{background:var(--felt);border-color:var(--felt);color:#fff}
+.chip.add{border-style:dashed;color:var(--felt)}
+.empty{background:var(--paper);border:1px dashed var(--line2);border-radius:12px;padding:34px;text-align:center;color:var(--ink3)}
+
+/* progress */
+.prog{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.bar{flex:1;height:6px;background:#deded6;border-radius:99px;overflow:hidden}
+.fill{height:100%;background:var(--felt);transition:width .3s}
+.prog-n{font-size:12px;color:var(--ink3)}
+
+/* card */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px #0000000a}
+.card-top{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;
+  border-bottom:1px solid var(--line);background:#f6f6f1}
+.tagpill{font-size:11px;font-weight:700;color:var(--ink2);background:#e9e9e1;padding:3px 9px;border-radius:6px}
+.tagpill.gap{background:#efe7fb;color:var(--violet)}
+.tagpill.rand{background:#e3eef0;color:#1d6a78}
+.vul{font-size:11px;color:var(--ink3)}
+.card-body{padding:20px 18px}
+.card-body h2{font-size:19px}
+.seat{color:var(--ink2);font-size:13.5px;margin:4px 0 16px}
+.mini{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink3);margin-bottom:7px}
+.hand-box{background:var(--feltbg);border:1px solid #15694a1f;border-radius:11px;padding:15px 16px;margin-bottom:16px}
+.hand{display:grid;grid-template-columns:1fr 1fr;gap:5px 26px}
+.hand-row{display:flex;align-items:baseline;gap:9px}
+.pip{font-size:19px;line-height:1}
+.pip.red{color:var(--red)} .pip.blk{color:var(--ink)}
+.hand-cards{font-size:15px;letter-spacing:.06em;color:var(--ink)}
+
+.auc-wrap{margin-bottom:16px}
+.auction{display:flex;flex-wrap:wrap;gap:8px;background:#f6f6f1;border:1px solid var(--line);
+  border-radius:9px;padding:10px 12px;font-size:14px;color:var(--ink2)}
+.acall{display:flex;flex-direction:column;gap:2px;min-width:42px}
+.aseat{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3)}
+.abid{font-weight:600;color:var(--ink)}
+.abid.conv{color:var(--amber)}
+.abid.you{color:var(--felt)}
+.convbox{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--ink2);
+  background:#fbf4e9;border:1px solid #e7d3ad;border-radius:8px;padding:9px 11px}
+.convbox b{color:var(--amber)}
+
+.prompt{font-size:14.5px;font-weight:600;margin:4px 0 14px}
+
+/* bidding box */
+.box{user-select:none}
+.box-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px}
+.lv{width:34px;height:34px;border:0;border-radius:7px;background:#ededE5;color:var(--ink2);font-weight:700;font-size:14px;transition:.1s}
+.lv.on{background:var(--felt);color:#fff}
+.st{min-width:46px;height:38px;padding:0 8px;border:1px solid var(--line2);background:var(--paper);
+  border-radius:7px;font-size:17px;font-weight:600;color:var(--ink);transition:.1s}
+.st.red{color:var(--red)}
+.st.on{background:var(--felt);border-color:var(--felt);color:#fff}
+.sp{height:34px;padding:0 14px;border:0;border-radius:7px;background:#ededE5;color:var(--ink2);font-weight:700;font-size:13px}
+.sp.on{background:#403e38;color:#fff}
+.dis{opacity:.28;cursor:not-allowed}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choice{height:38px;padding:0 14px;border:1px solid var(--line2);background:var(--paper);border-radius:9px;
+  font-size:14px;font-weight:600;color:var(--ink);transition:.1s}
+.choice.on{background:var(--felt);border-color:var(--felt);color:#fff}
+
+.picked{font-size:13.5px;color:var(--ink2);margin:14px 0 4px}
+.picked b{font-size:17px;color:var(--ink)}
+.meaning{width:100%;height:74px;resize:none;border:1px solid var(--line2);border-radius:9px;padding:11px;
+  font-size:13.5px;font-family:inherit;margin:12px 0 11px;color:var(--ink)}
+.meaning:focus,.codebox:focus{outline:0;border-color:var(--felt)}
+.unsure{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2)}
+.unsure input{accent-color:var(--amber);width:15px;height:15px}
+
+.nav{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;
+  border-top:1px solid var(--line);background:#f6f6f1}
+.nav button{border:0;background:transparent;color:var(--ink2);font-size:13.5px;font-weight:600}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav-n{font-size:12px;color:var(--ink3)}
+
+.dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px}
+.dot{width:28px;height:28px;border:0;border-radius:7px;background:#dcdcd3;color:var(--ink3);font-size:11px;
+  font-family:ui-monospace,monospace;transition:.1s}
+.dot.done{background:var(--felt);color:#fff}
+.dot.cur{box-shadow:0 0 0 2px var(--felt-d)}
+
+/* report */
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.sumcell{border-radius:11px;padding:13px 8px;text-align:center;border:1px solid}
+.sumcell.disagree{background:#fbece9;border-color:#eccac3;color:var(--rose)}
+.sumcell.flag{background:#fbf3e5;border-color:#ecd9b4;color:var(--amber)}
+.sumcell.agree{background:#e9f5ee;border-color:#bfe1cd;color:var(--felt)}
+.sumcell.pending{background:#f1f1ec;border-color:var(--line2);color:var(--ink3)}
+.sumn{font-size:24px;font-weight:700;line-height:1}
+.suml{font-size:11px;font-weight:600;margin-top:4px}
+.rrow{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink3);margin-bottom:11px}
+.refresh{border:0;background:transparent;color:var(--ink2);font-size:12px;font-weight:600}
+.report{display:flex;flex-direction:column;gap:9px}
+.ritem{border:1px solid var(--line2);border-radius:11px;overflow:hidden;background:var(--paper)}
+.ritem.disagree{border-color:#e3b8af;background:#fdf4f2}
+.ritem.flag{border-color:#e6cd9d;background:#fdf8ee}
+.ritem.pending{background:#f7f7f3}
+.rhead{width:100%;display:flex;align-items:center;gap:12px;padding:13px 15px;border:0;background:transparent;text-align:left}
+.rmark{width:20px;font-size:15px;font-weight:700;text-align:center}
+.rmark.disagree{color:var(--rose)} .rmark.flag{color:var(--amber)} .rmark.agree{color:var(--felt)} .rmark.pending{color:var(--ink3)}
+.rtitle{flex:1;min-width:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gapbadge{font-size:9px;background:#efe7fb;color:var(--violet);padding:2px 6px;border-radius:5px;font-weight:700}
+.rtag{font-size:11px;color:var(--ink3);font-weight:400;width:100%}
+.rbids{display:flex;align-items:center;gap:9px;font-size:14px;flex-shrink:0}
+.rbids b{color:var(--ink)} .rbids i{color:var(--line2);font-style:normal}
+.caret{color:var(--ink3);font-size:11px;margin-left:2px}
+.rbody{padding:2px 15px 15px;border-top:1px solid var(--line)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:11px 0}
+.rans{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:11px}
+.ranslabel{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:4px}
+.uflag{color:var(--amber);font-weight:700}
+.ransbid{font-weight:700;font-size:15px;color:var(--ink)}
+.ransmean{font-size:12px;color:var(--ink2);margin-top:5px;line-height:1.5}
+.rnote{font-size:12.5px;line-height:1.6;color:var(--ink2);background:#00000005;border:1px solid var(--line);border-radius:9px;padding:11px}
+.rnote b{color:var(--ink)}
+
+/* sync */
+.synccard{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:14px}
+.synccard h3{font-size:16px;margin-bottom:6px}
+.synccard p{font-size:12.5px;color:var(--ink2);line-height:1.55;margin:0 0 12px}
+.codebox{width:100%;height:86px;resize:none;border:1px solid var(--line2);border-radius:9px;padding:11px;
+  font-size:11px;background:#f6f6f1;color:var(--ink2)}
+.primary{margin-top:10px;background:var(--felt);color:#fff;border:0;border-radius:9px;padding:9px 15px;font-size:13.5px;font-weight:600}
+.primary:hover{background:var(--felt-d)}
+.syncrow{display:flex;align-items:center;gap:12px}
+.syncmsg{font-size:13px;color:var(--felt);font-weight:600}
+
+@media(max-width:520px){
+  .hand{grid-template-columns:1fr}
+  .summary{grid-template-columns:repeat(2,1fr)}
+  .hdr-right{align-items:flex-start;width:100%}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback, useMemo } = React;
+
+const NOTES_URL = "https://docs.google.com/document/d/11BdFsxGbo0QA-qiNyTzVqaBZ8x4NFWHl7XpyaIAlLLQ/edit?tab=t.y9k7iytdk9nd";
+const PEOPLE = ["Anirudh", "Anthony"];
+const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
+const RED = { s: false, h: true, d: true, c: false };
+const RANK = { C: 0, D: 1, H: 2, S: 3, NT: 4 };
+
+/* ───────── scenarios. auction = [{seat,call,note?}], you act last ───────── */
+const SCENARIOS = [
+  { id: "open-4432", level: 1, tag: "Opening bids", title: "Opening 4=4=3=2",
+    vuln: "Both", seat: "You are the dealer.",
+    hand: { s: "A K 7 6", h: "Q 8 5 3", d: "K 6 5", c: "8 4" },
+    auction: [], answer: "bid",
+    note: "Expected: 1♦. Majors need 5+ to open, and 1♣ needs 3+ clubs (you have 2). The '1♦: 4+ unless 4=4=3=2' clause means you open 1♦ on the 3-card diamond holding. A 1♣ answer misreads the doubleton clause." },
+  { id: "lead-kqt9", level: 1, tag: "Opening leads", title: "Lead from K Q 10 9 x",
+    vuln: "None", seat: "RHO is declarer in 4♥. Your opening lead.",
+    hand: { s: "K Q 10 9 4", h: "7 5", d: "J 8 3", c: "9 6 2" },
+    auction: [{ seat: "Auction", call: "…they reach 4♥" }], answer: "card",
+    choices: ["♠K", "♠Q", "♠10", "♠9", "♠4"],
+    note: "Expected: ♠K. Top of touching honors. Sanity check — you should agree." },
+  { id: "multi-landy", level: 1, tag: "Competitive · we act", title: "Multi-Landy over their 1NT",
+    vuln: "None", seat: "RHO opens a 15-17 1NT. You're next.",
+    hand: { s: "K Q 8 6 3", h: "K J 7 4", d: "8 5", c: "9 2" },
+    auction: [{ seat: "RHO", call: "1NT", note: "Standard 15-17 balanced." }], answer: "bid",
+    note: "Expected: 2♣ = both majors, 5-4 or better (Multi-Landy). You're 5-4 in the majors, ~11. A pass or natural call means the agreement isn't shared." },
+
+  { id: "min-gf-raise", level: 2, tag: "Inverted minors", title: "GF raise of 1♦ (criss-cross)",
+    vuln: "None", seat: "Partner opens 1♦. RHO passes.",
+    hand: { s: "K 4", h: "Q 5", d: "K J 8 7 3", c: "A Q 9 4" },
+    auction: [{ seat: "Partner", call: "1D" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 3♣. Criss-cross — the GF raise of a minor is a jump in the OTHER minor (1♦→3♣ GF, 5+ support, 13+). Disagreement = someone forgot criss-cross." },
+  { id: "splinter-vs-sj", level: 2, tag: "Major raises", title: "4 trumps + shortness over 1♠",
+    vuln: "Both", seat: "Partner opens 1♠. RHO passes.",
+    hand: { s: "K Q 7 6", h: "4", d: "K J 8 5", c: "A 7 6 3" },
+    auction: [{ seat: "Partner", call: "1S" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 2NT (Swedish Jacoby — 4+ support, 10+). Your splinters (4♣/4♦/4♥ over 1♠) promise EXACTLY 3 spades. With 4 you must go through 2NT even with a singleton." },
+  { id: "constructive-3card", level: 2, tag: "Major raises", title: "3-card limit+ raise of 1♥",
+    vuln: "None", seat: "Partner opens 1♥. RHO passes.",
+    hand: { s: "A 7 6", h: "K 8 4", d: "Q 7 5 3", c: "K 6 5" },
+    auction: [{ seat: "Partner", call: "1H" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 1NT forcing (then raise hearts). Direct 2♥ is mixed-ONLY (3-4 trumps, 6-9); 2NT Swedish needs 4+. With exactly 3 hearts and 10-11 you start 1NT forcing. Slip: bidding 2NT or 3♥." },
+  { id: "neb-2c-nofit", level: 2, tag: "Nebulous 2♣", title: "2♣ that isn't clubs",
+    vuln: "Both", seat: "Partner opens 1♥. RHO passes.",
+    hand: { s: "K 6 5", h: "K 8 4", d: "A 9 7 3", c: "Q 6 5" },
+    auction: [{ seat: "Partner", call: "1H" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 2♣. Nebulous 2♣ over a major = 3-card raise OR balanced OR 5+ clubs, 12+. Does NOT promise clubs. Here it's balanced 13 with 3 hearts. Does Anthony read 2♣ as a real suit?" },
+  { id: "two-way-nmf", level: 2, tag: "2-way NMF", title: "Invitational 5 hearts, 1♣-1♥-1NT",
+    vuln: "None", seat: "Partner rebid 1NT.",
+    hand: { s: "8 4", h: "K Q 7 6 3", d: "K 7 5", c: "Q 6 5" },
+    auction: [{ seat: "Partner", call: "1C" }, { seat: "RHO", call: "P" }, { seat: "You", call: "1H" }, { seat: "RHO", call: "P" }, { seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 2♣ (2-way NMF relay: 10-12 OR weak-diamonds; opener relays 2♦, then you bid 2♥). 2♣ does NOT show clubs. 2♦ would be GF. Easy to misfire as natural." },
+  { id: "1nt-2s-bal", level: 2, tag: "1NT structure", title: "1NT–2♠ as the size ask",
+    vuln: "None", seat: "Partner opens 1NT (15-17). RHO passes.",
+    hand: { s: "K 7 5", h: "Q 8 4", d: "J 7 5 3", c: "Q 8 4" },
+    auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 2♠ = size-ask, 8-9 balanced. Same bid as the club bust — different hand entirely. Confirm you each resolve the follow-ups the same way." },
+  { id: "udca-count", level: 2, tag: "Carding", title: "Upside-down count, declarer's suit",
+    vuln: "Both", seat: "Declarer (RHO) leads a suit you can't help in 3NT.",
+    hand: { s: "8 6 5 2", h: "A 4", d: "Q 7 5", c: "K 9 6 3" },
+    auction: [{ seat: "Play", call: "Declarer leads ♠A; you follow" }], answer: "card",
+    choices: ["♠8", "♠6", "♠5", "♠2"],
+    note: "Expected: LOW (♠2). Upside-down count: low = even (you have 4). High = odd. Direction slips are common." },
+  { id: "udca-attitude", level: 2, tag: "Carding", title: "Upside-down attitude, partner's lead",
+    vuln: "None", seat: "Partner leads vs RHO's 4♥.",
+    hand: { s: "K 8 3", h: "7 5 2", d: "9 6 4", c: "Q 8 6 2" },
+    auction: [{ seat: "Play", call: "Partner leads ♠A; you hold ♠K83" }], answer: "card",
+    choices: ["♠K", "♠8", "♠3"],
+    note: "Expected: LOW (♠3) = encouraging, upside-down (low = like it). The 8 would be discouraging. Classic direction trap." },
+  { id: "suit-pref-trumps", level: 2, tag: "Carding", title: "Suit preference while drawing trumps",
+    vuln: "Both", seat: "Declarer is drawing trumps; you have spare cards.",
+    hand: { s: "Q 9 4", h: "8 3", d: "A 7 5", c: "10 6 4 2" },
+    auction: [{ seat: "Play", call: "Declarer cashes trumps; you discard" }], answer: "card",
+    choices: ["High discard", "Low discard"],
+    note: "Expected: HIGH = higher-ranking suit. Suit-preference is ON here because declarer is drawing trumps (one of your two triggers; the other is dummy short in the suit led)." },
+
+  { id: "min-inv-hole", level: 3, gap: true, tag: "Known gap", title: "Invitational club hand after 1♦",
+    vuln: "None", seat: "Partner opens 1♦. RHO passes. Unpassed hand.",
+    hand: { s: "8 4", h: "9 5", d: "K 2", c: "A Q J 9 7 3 2" },
+    auction: [{ seat: "Partner", call: "1D" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "GAP (flagged orange): invitational, unbalanced, no 4-card major, club-oriented. 2♣ is GF, 3♣ is the GF criss-cross raise, 3♦ is weak. There is NO invitational club bid. Disagreement here is EXPECTED — it confirms the hole to fix." },
+  { id: "1nt-2s-clubs", level: 3, gap: true, tag: "1NT structure", title: "1NT–2♠ with a club bust",
+    vuln: "Both", seat: "Partner opens 1NT (15-17). RHO passes.",
+    hand: { s: "Q 8 5", h: "4", d: "7 3", c: "Q J 9 8 6 4 2" },
+    auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "2♠ = size-ask OR 6+ clubs (0+ HCP). The bid is 2♠. The GAP: after 2NT(min)/3♣(max), how does the WEAK club hand land in 3♣? Your notes don't define the signoff. Surface it." },
+  { id: "1nt-3c-gap", level: 3, gap: true, tag: "Known gap", title: "1NT–3♣ (5-5 minors GF)",
+    vuln: "Both", seat: "Partner opens 1NT (15-17). RHO passes.",
+    hand: { s: "5", h: "6", d: "A Q 8 7 3", c: "K Q 9 6 4" },
+    auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "GAP: notes read '3♣: 5-5 in minors, GF????'. Bid is 3♣ but continuations are undefined. Disagreement on follow-ups is the point." },
+  { id: "texas-gap", level: 3, gap: true, tag: "Known gap", title: "Texas / 6-card major over 1NT",
+    vuln: "None", seat: "Partner opens 1NT (15-17). RHO passes.",
+    hand: { s: "8 4", h: "A K 9 7 6 3", d: "K 7 5", c: "8 4" },
+    auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "GAP: notes read '4♦/4♥: Texas????' — undefined whether you play Texas. If one plays 4♦ as Texas and the other doesn't, that's a 4-level accident. Resolve it." },
+  { id: "1s-preempt-typo", level: 3, tag: "Typo check", title: "Preemptive raise of 1♠",
+    vuln: "None", seat: "Partner opens 1♠. RHO passes.",
+    hand: { s: "Q 8 6 5 3", h: "4", d: "9 7 5 4", c: "8 6 3" },
+    auction: [{ seat: "Partner", call: "1S" }, { seat: "RHO", call: "P" }], answer: "bid",
+    note: "Expected: 4♠ (preemptive, 5+ spades, 6-9). Notes label this '4♥' under 1♠ responses — almost certainly a typo for 4♠ (4♥ is already the spade-splinter). Different answers = the typo biting." },
+  { id: "gambling-3nt", level: 3, gap: true, tag: "Open backlog", title: "Gambling 3NT range",
+    vuln: "Unfav (you vul)", seat: "You are the dealer, unfavorable.",
+    hand: { s: "5", h: "8 4", d: "A K Q 9 7 6 3", c: "9 5 2" },
+    auction: [], answer: "bid",
+    note: "OPEN ITEM: Anthony argued aggressive gambling 3NT 'unless unfavorable.' This is unfavorable with no side stopper. Open 3NT, 3♦, or 1♦? Your notes want a side stopper at unfavorable. Pin the range." },
+
+  /* ── opponent interference + foreign conventions (level 3) ── */
+  { id: "opp-takeout-x", level: 3, gap: true, tag: "Competitive · they act", title: "Takeout double of partner's 1♥",
+    vuln: "None", seat: "Partner opens 1♥; RHO doubles.",
+    hand: { s: "K 8", h: "K J 7 3", d: "Q 9 7 2", c: "K 5" },
+    auction: [{ seat: "Partner", call: "1H" }, { seat: "RHO", call: "X", note: "Takeout double — ~12+ with support for the three unbid suits, asking LHO to pick one. Not penalty." }], answer: "bid",
+    note: "GAP: with 4 hearts + 11 over a takeout X, does 2NT still mean Swedish Jacoby, or does it flip to Jordan/Truscott (limit+ raise)? Does redouble show 10+ first? Your competitive-after-double structure is undefined. Decide it." },
+  { id: "opp-precision-1c", level: 3, gap: true, tag: "Competitive · they act", title: "They open a strong (Precision) 1♣",
+    vuln: "Both", seat: "RHO opens 1♣ — strong club system.",
+    hand: { s: "K Q 9 7 6", h: "A 4", d: "K 10 8 3", c: "7" },
+    auction: [{ seat: "RHO", call: "1C", note: "Precision 1♣ = artificial, 16+ HCP, says nothing about clubs. They are NOT playing 2/1." }], answer: "bid",
+    note: "Their 1♣ is strong & artificial, so you interfere to steal their bidding space — 1♠ overcall is natural and obstructive. Your notes define no defense to a strong club. Worth a one-line agreement (natural overcalls? a convention?)." },
+  { id: "opp-multi-2d", level: 3, gap: true, tag: "Competitive · they act", title: "They open Multi 2♦",
+    vuln: "None", seat: "RHO opens 2♦ (Multi). You're next.",
+    hand: { s: "A Q 9 5", h: "K J 8 6", d: "A 4", c: "Q 5" },
+    auction: [{ seat: "RHO", call: "2D", note: "Multi 2♦ = a WEAK two in an unknown major (hearts OR spades); not natural diamonds. They clarify later." }], answer: "bid",
+    note: "Over Multi, a double is typically strong/takeout-ish (≈15+ or a 1NT-type hand). You have 15 balanced with both majors. No agreement here in your notes — define your defense to Multi (double = ? , 2NT = ?)." },
+  { id: "opp-unusual-2nt", level: 3, gap: true, tag: "Competitive · they act", title: "Unusual 2NT over partner's 1♠",
+    vuln: "Both", seat: "Partner opens 1♠; RHO bids 2NT.",
+    hand: { s: "K 7 6", h: "A 8 2", d: "K J 9 5", c: "Q 4" },
+    auction: [{ seat: "Partner", call: "1S" }, { seat: "RHO", call: "2NT", note: "Unusual 2NT = the two LOWEST unbid suits, here clubs + hearts, 5-5+. Conventional, not natural." }], answer: "bid",
+    note: "GAP: your notes literally flag 'Unusual vs unusual / Unusual vs Michaels' as unresolved (orange). With 14 and a spade fit, do you cue, bid 3♠, or play a lower cue as a limit+ raise? This is exactly the hole — fill it." },
+  { id: "opp-michaels", level: 3, gap: true, tag: "Competitive · they act", title: "Michaels cue-bid over partner's 1♦",
+    vuln: "None", seat: "Partner opens 1♦; RHO cue-bids 2♦.",
+    hand: { s: "Q 4", h: "K 5", d: "K J 9 7 6", c: "A 8 3 2" },
+    auction: [{ seat: "Partner", call: "1D" }, { seat: "RHO", call: "2D", note: "Michaels cue-bid = both MAJORS, 5-5+. A two-suited takeout, not a diamond raise." }], answer: "bid",
+    note: "GAP (same orange flag): with a diamond fit and 13, the standard tool is 2NT = a good diamond raise (and a cue/new suit = values). Your notes don't define the Michaels defense. Decide what 2NT, 3♦, and double each mean." },
+  { id: "opp-1nt-overcall", level: 3, gap: true, tag: "Competitive · they act", title: "They interfere over your 1NT",
+    vuln: "Both", seat: "Partner opens 1NT (15-17); RHO bids 2♥.",
+    hand: { s: "A J 6 4", h: "8 3", d: "K Q 7 5", c: "K 9 4" },
+    auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "2H", note: "Natural-ish overcall showing hearts (could be a DONT/Cappelletti-style single-suiter depending on their card)." }], answer: "bid",
+    note: "GAP: your notes say interference over 1NT = 'Lebensohl / Transfer Lebensohl' but don't spell it out. With 12 and a likely game, does a direct 3-level bid force? Does 2NT = Lebensohl relay? Nail the exact Lebensohl rules — this comes up constantly." },
+];
+
+/* ───────── seeded RNG for shared random deals ───────── */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ORDER = ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5", "4", "3", "2"];
+const HCP = { A: 4, K: 3, Q: 2, J: 1 };
+function dealHand(rnd) {
+  const deck = [];
+  for (const s of ["s", "h", "d", "c"]) for (const r of ORDER) deck.push([s, r]);
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1));[deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const cards = deck.slice(0, 13);
+  const by = { s: [], h: [], d: [], c: [] };
+  let hcp = 0;
+  for (const [s, r] of cards) { by[s].push(r); if (HCP[r]) hcp += HCP[r]; }
+  for (const s of ["s", "h", "d", "c"]) by[s].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  return { hand: { s: by.s.join(" ") || "—", h: by.h.join(" ") || "—", d: by.d.join(" ") || "—", c: by.c.join(" ") || "—" }, hcp, len: { s: by.s.length, h: by.h.length, d: by.d.length, c: by.c.length } };
+}
+const RAND_FRAMES = [
+  { seat: "You are the dealer.", auction: [], prompt: "Your opening call (or Pass)?" },
+  { seat: "Partner opens 1♥; RHO passes.", auction: [{ seat: "Partner", call: "1H" }, { seat: "RHO", call: "P" }], prompt: "Your response?" },
+  { seat: "Partner opens 1♠; RHO passes.", auction: [{ seat: "Partner", call: "1S" }, { seat: "RHO", call: "P" }], prompt: "Your response?" },
+  { seat: "Partner opens 1♣; RHO passes.", auction: [{ seat: "Partner", call: "1C" }, { seat: "RHO", call: "P" }], prompt: "Your response?" },
+  { seat: "Partner opens 1♦; RHO passes.", auction: [{ seat: "Partner", call: "1D" }, { seat: "RHO", call: "P" }], prompt: "Your response?" },
+  { seat: "Partner opens 1NT (15-17); RHO passes.", auction: [{ seat: "Partner", call: "1NT" }, { seat: "RHO", call: "P" }], prompt: "Your response?" },
+];
+function makeRandom(seed, count) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const rnd = mulberry32(seed + i * 2654435761);
+    const frame = RAND_FRAMES[Math.floor(rnd() * RAND_FRAMES.length)];
+    const d = dealHand(rnd);
+    out.push({
+      id: "rand-" + seed + "-" + i, level: 0, tag: "Random deal", title: "Deal #" + (i + 1) + " · " + d.hcp + " HCP",
+      vuln: ["None", "Both", "N-S", "E-W"][Math.floor(mulberry32(seed + i)() * 4)],
+      seat: frame.seat, hand: d.hand, auction: frame.auction, answer: "bid", prompt: frame.prompt,
+      note: "Random deal — no answer key. The point is whether you and your partner make the SAME call. If you diverge, that's a real agreement to discuss.",
+    });
+  }
+  return out;
+}
+
+/* ───────── bid legality ───────── */
+function isContract(c) { return /^[1-7](C|D|H|S|NT)$/.test(c); }
+function bidVal(c) { const m = c.match(/^([1-7])(C|D|H|S|NT)$/); return m ? parseInt(m[1]) * 5 + RANK[m[2]] : -1; }
+function sideOf(seat) { return seat === "You" || seat === "Partner" ? "us" : (seat === "LHO" || seat === "RHO" ? "them" : "n"); }
+function auctionState(auction) {
+  let last = null, dbl = 0, doublerSide = "n";
+  for (const c of auction) {
+    if (!c.call || !isContract(c.call) && c.call !== "X" && c.call !== "XX" && c.call !== "P") continue;
+    if (isContract(c.call)) { last = { val: bidVal(c.call), seat: c.seat }; dbl = 0; doublerSide = "n"; }
+    else if (c.call === "X") { dbl = 1; doublerSide = sideOf(c.seat); }
+    else if (c.call === "XX") { dbl = 2; }
+  }
+  const floorVal = last ? last.val : -1;
+  const xOK = !!last && dbl === 0 && sideOf(last.seat) === "them";
+  const xxOK = !!last && dbl === 1 && doublerSide === "them";
+  return { floorVal, xOK, xxOK };
+}
+
+/* ───────── storage (best-effort; app fully works without it) ───────── */
+async function loadBlob(person) {
+  try { const r = await window.storage.get("bids:" + person, true); return r && r.value ? JSON.parse(r.value) : {}; } catch (e) { return {}; }
+}
+async function saveBlob(person, obj) { try { await window.storage.set("bids:" + person, JSON.stringify(obj), true); } catch (e) {} }
+async function loadMeta() { try { const r = await window.storage.get("meta", true); return r && r.value ? JSON.parse(r.value) : null; } catch (e) { return null; } }
+async function saveMeta(m) { try { await window.storage.set("meta", JSON.stringify(m), true); } catch (e) {} }
+
+/* ───────── display helpers ───────── */
+function pretty(b) { if (!b) return ""; return b.replace("NT", "\u0001").replace("C", "♣").replace("D", "♦").replace("H", "♥").replace("S", "♠").replace("\u0001", "NT").replace("P", "Pass"); }
+function norm(v) { return (v || "").toString().trim().toUpperCase().replace(/\s+/g, "").replace("PASS", "P").replace("NT", "N").replace("10", "T"); }
+
+function Hand({ hand }) {
+  return (
+    <div className="hand">
+      {["s", "h", "d", "c"].map((k) => (
+        <div className="hand-row" key={k}>
+          <span className={"pip " + (RED[k] ? "red" : "blk")}>{SUIT[k]}</span>
+          <span className="hand-cards">{hand[k] || "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Auction({ auction }) {
+  const calls = auction.filter((c) => c.call);
+  if (!calls.length) return <div className="auction">You're first to call.</div>;
+  return (
+    <div>
+      <div className="auction">
+        {calls.map((c, i) => (
+          <span key={i} className="acall">
+            <span className="aseat">{c.seat}</span>
+            <span className={"abid" + (c.note ? " conv" : "")}>{isContract(c.call) || c.call === "X" || c.call === "XX" || c.call === "P" ? pretty(c.call) : c.call}{c.note ? " *" : ""}</span>
+          </span>
+        ))}
+        <span className="acall"><span className="aseat">You</span><span className="abid you">?</span></span>
+      </div>
+      {calls.filter((c) => c.note).map((c, i) => (
+        <div className="convbox" key={i}><b>{c.seat}'s {pretty(c.call)} *</b> — {c.note}</div>
+      ))}
+    </div>
+  );
+}
+
+const LEVELS = [["C", "♣", false], ["D", "♦", true], ["H", "♥", true], ["S", "♠", false], ["NT", "NT", false]];
+function BiddingBox({ value, floorVal, xOK, xxOK, onChange }) {
+  const [lvl, setLvl] = useState(value && /^[1-7]/.test(value) ? parseInt(value[0]) : null);
+  useEffect(() => { setLvl(value && /^[1-7]/.test(value) ? parseInt(value[0]) : null); }, [value]);
+  const levelHasLegal = (L) => LEVELS.some(([s]) => L * 5 + RANK[s] > floorVal);
+  return (
+    <div className="box">
+      <div className="box-row">
+        {[1, 2, 3, 4, 5, 6, 7].map((L) => {
+          const ok = levelHasLegal(L);
+          return <button key={L} disabled={!ok} className={"lv" + (lvl === L ? " on" : "") + (ok ? "" : " dis")} onClick={() => setLvl(L)}>{L}</button>;
+        })}
+      </div>
+      <div className="box-row">
+        {LEVELS.map(([s, sym, red]) => {
+          const cand = lvl ? lvl + s : null;
+          const ok = lvl && (lvl * 5 + RANK[s] > floorVal);
+          return <button key={s} disabled={!ok} className={"st" + (red ? " red" : "") + (value === cand ? " on" : "") + (ok ? "" : " dis")} onClick={() => ok && onChange(cand)}>{sym}</button>;
+        })}
+      </div>
+      <div className="box-row">
+        <button className={"sp" + (value === "P" ? " on" : "")} onClick={() => onChange("P")}>Pass</button>
+        <button className={"sp" + (value === "X" ? " on" : "") + (xOK ? "" : " dis")} disabled={!xOK} onClick={() => xOK && onChange("X")}>X</button>
+        <button className={"sp" + (value === "XX" ? " on" : "") + (xxOK ? "" : " dis")} disabled={!xxOK} onClick={() => xxOK && onChange("XX")}>XX</button>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── app ───────── */
+function App() {
+  const [me, setMe] = useState(null);
+  const [view, setView] = useState("drill");
+  const [idx, setIdx] = useState(0);
+  const [filter, setFilter] = useState("all");
+  const [mine, setMine] = useState({});
+  const [partner, setPartner] = useState({});
+  const [randSeed, setRandSeed] = useState(0);
+  const [randCount, setRandCount] = useState(0);
+  const [importText, setImportText] = useState("");
+  const [syncMsg, setSyncMsg] = useState("");
+  const [reveal, setReveal] = useState({});
+
+  const partnerName = me === "Anirudh" ? "Anthony" : "Anirudh";
+
+  const allScenarios = useMemo(() => {
+    const base = SCENARIOS.slice();
+    if (randCount > 0 && randSeed) return base.concat(makeRandom(randSeed, randCount));
+    return base;
+  }, [randSeed, randCount]);
+
+  const scenarios = useMemo(() => {
+    if (filter === "all") return allScenarios;
+    if (filter === "rand") return allScenarios.filter((s) => s.level === 0);
+    return allScenarios.filter((s) => String(s.level) === filter);
+  }, [allScenarios, filter]);
+
+  const refresh = useCallback(async (who) => {
+    const id = who || me; if (!id) return;
+    setMine(await loadBlob(id));
+    setPartner(await loadBlob(id === "Anirudh" ? "Anthony" : "Anirudh"));
+    const meta = await loadMeta(); if (meta) { setRandSeed(meta.randSeed || 0); setRandCount(meta.randCount || 0); }
+  }, [me]);
+  useEffect(() => { if (me) refresh(me); }, [me, refresh]);
+  useEffect(() => { if (idx >= scenarios.length) setIdx(Math.max(0, scenarios.length - 1)); }, [scenarios.length, idx]);
+
+  const cur = scenarios[idx] || scenarios[0];
+  const myAns = (cur && mine[cur.id]) || {};
+  const st = cur ? auctionState(cur.auction) : { floorVal: -1, xOK: false, xxOK: false };
+
+  function update(field, val) {
+    const next = { ...mine, [cur.id]: { ...myAns, [field]: val } };
+    setMine(next); saveBlob(me, next);
+  }
+  function addRandom() {
+    const seed = randSeed || (Math.floor(Math.random() * 1e9) + 1);
+    const count = (randCount || 0) + 5;
+    setRandSeed(seed); setRandCount(count); saveMeta({ randSeed: seed, randCount: count });
+    setFilter("rand");
+  }
+
+  const total = scenarios.length;
+  const myDone = scenarios.filter((s) => mine[s.id] && mine[s.id].bid).length;
+  const partDone = scenarios.filter((s) => partner[s.id] && partner[s.id].bid).length;
+
+  function verdict(s) {
+    const a = mine[s.id], b = partner[s.id];
+    if (!a || !a.bid || !b || !b.bid) return "pending";
+    if (norm(a.bid) !== norm(b.bid)) return "disagree";
+    if (a.unsure || b.unsure || s.gap) return "flag";
+    return "agree";
+  }
+  const tally = allScenarios.reduce((m, s) => { const v = verdict(s); m[v] = (m[v] || 0) + 1; return m; }, {});
+
+  if (!me) {
+    return (
+      <div className="gate">
+        <div className="gate-card">
+          <div className="eyebrow">DUKE BRIDGE · 2/1 CUSTOM</div>
+          <h1>Disagreement Finder</h1>
+          <p className="sub">You and Anthony bid the same hands on your own time.<br />Every mismatch surfaces before Minneapolis.</p>
+          <div className="who">Who's bidding?</div>
+          <div className="who-grid">
+            {PEOPLE.map((p) => <button key={p} className="who-btn" onClick={() => setMe(p)}>{p}</button>)}
+          </div>
+          <p className="fine">Answers save to shared storage so your partner's column fills in automatically. On separate accounts or self-hosted? Use the <b>Sync</b> tab to exchange a code — works anywhere.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const tabs = [["drill", "Bid"], ["report", "Report"], ["sync", "Sync"]];
+  const Header = (
+    <div className="hdr">
+      <div>
+        <div className="eyebrow sm">DISAGREEMENT FINDER</div>
+        <div className="whoami">Bidding as <b>{me}</b> · partner: {partnerName}</div>
+      </div>
+      <div className="hdr-right">
+        <a className="notes-link" href={NOTES_URL} target="_blank" rel="noopener noreferrer">Open system notes ↗</a>
+        <div className="tabs">
+          {tabs.map(([v, label]) => <button key={v} className={"tab" + (view === v ? " on" : "")} onClick={() => { setView(v); if (v !== "drill") refresh(); }}>{label}</button>)}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (view === "drill") {
+    const chips = [["all", "All"], ["1", "Core"], ["2", "Wiring"], ["3", "Gaps & competitive"], ["rand", "Random"]];
+    return (
+      <div className="wrap">
+        {Header}
+        <div className="chips">
+          {chips.map(([v, l]) => <button key={v} className={"chip" + (filter === v ? " on" : "")} onClick={() => { setFilter(v); setIdx(0); }}>{l}</button>)}
+          <button className="chip add" onClick={addRandom}>+ 5 random deals</button>
+        </div>
+        {!cur ? <div className="empty">No scenarios in this filter yet. Try “+ 5 random deals”.</div> : (
+        <div>
+          <div className="prog"><div className="bar"><div className="fill" style={{ width: (total ? (myDone / total) * 100 : 0) + "%" }} /></div><span className="prog-n">{myDone}/{total}</span></div>
+          <div className="card">
+            <div className="card-top">
+              <span className={"tagpill" + (cur.gap ? " gap" : "") + (cur.level === 0 ? " rand" : "")}>{cur.tag}</span>
+              <span className="vul">Vul: {cur.vuln}</span>
+            </div>
+            <div className="card-body">
+              <h2>{cur.title}</h2>
+              <p className="seat">{cur.seat}</p>
+              <div className="hand-box"><div className="mini">Your hand</div><Hand hand={cur.hand} /></div>
+              <div className="auc-wrap"><div className="mini">Auction</div><Auction auction={cur.auction} /></div>
+              <div className="prompt">{cur.prompt || "Your call?"}</div>
+              {cur.choices ? (
+                <div className="choices">
+                  {cur.choices.map((c) => <button key={c} className={"choice" + (norm(myAns.bid) === norm(c) ? " on" : "")} onClick={() => update("bid", c)}>{c}</button>)}
+                </div>
+              ) : (
+                <BiddingBox value={myAns.bid} floorVal={st.floorVal} xOK={st.xOK} xxOK={st.xxOK} onChange={(v) => update("bid", v)} />
+              )}
+              {myAns.bid && <div className="picked">Your answer: <b>{cur.choices ? myAns.bid : pretty(myAns.bid)}</b></div>}
+              <textarea className="meaning" placeholder="What does this bid mean / what does it NOT mean? (optional but gold)" value={myAns.meaning || ""} onChange={(e) => update("meaning", e.target.value)} />
+              <label className="unsure"><input type="checkbox" checked={!!myAns.unsure} onChange={(e) => update("unsure", e.target.checked)} /> I'm not sure about this one (flag it even if we match)</label>
+            </div>
+            <div className="nav">
+              <button disabled={idx === 0} onClick={() => setIdx(Math.max(0, idx - 1))}>‹ Prev</button>
+              <span className="nav-n">{idx + 1} / {total}</span>
+              <button disabled={idx >= total - 1} onClick={() => setIdx(Math.min(total - 1, idx + 1))}>Next ›</button>
+            </div>
+          </div>
+          <div className="dots">
+            {scenarios.map((s, i) => <button key={s.id} className={"dot" + (i === idx ? " cur" : "") + (mine[s.id] && mine[s.id].bid ? " done" : "")} onClick={() => setIdx(i)}>{i + 1}</button>)}
+          </div>
+        </div>)}
+      </div>
+    );
+  }
+
+  if (view === "report") {
+    const order = { disagree: 0, flag: 1, pending: 2, agree: 3 };
+    const sorted = allScenarios.slice().sort((a, b) => order[verdict(a)] - order[verdict(b)]);
+    const cells = [["disagree", "Disagree"], ["flag", "Flag / gap"], ["agree", "Agree"], ["pending", "Pending"]];
+    return (
+      <div className="wrap">
+        {Header}
+        <div className="summary">
+          {cells.map(([k, l]) => <div key={k} className={"sumcell " + k}><div className="sumn">{tally[k] || 0}</div><div className="suml">{l}</div></div>)}
+        </div>
+        <div className="rrow"><span>You: {Object.values(mine).filter((x) => x.bid).length} answered · {partnerName}: {Object.values(partner).filter((x) => x.bid).length} answered</span><button className="refresh" onClick={() => refresh()}>↻ Refresh</button></div>
+        <div className="report">
+          {sorted.map((s) => {
+            const v = verdict(s), a = mine[s.id], b = partner[s.id], open = reveal[s.id];
+            const mark = { disagree: "✕", flag: "⚠", agree: "✓", pending: "·" }[v];
+            return (
+              <div key={s.id} className={"ritem " + v}>
+                <button className="rhead" onClick={() => setReveal({ ...reveal, [s.id]: !open })}>
+                  <span className={"rmark " + v}>{mark}</span>
+                  <span className="rtitle">{s.title}{s.gap && <span className="gapbadge">GAP</span>}<span className="rtag">{s.tag}</span></span>
+                  <span className="rbids"><b>{a && a.bid ? (s.choices ? a.bid : pretty(a.bid)) : "—"}</b><i>/</i><b>{b && b.bid ? (s.choices ? b.bid : pretty(b.bid)) : "—"}</b><span className="caret">{open ? "▴" : "▾"}</span></span>
+                </button>
+                {open && (
+                  <div className="rbody">
+                    <div className="rgrid">
+                      {[["You", a], [partnerName, b]].map(([label, ans]) => (
+                        <div className="rans" key={label}>
+                          <div className="ranslabel">{label}{ans && ans.unsure ? <span className="uflag"> · unsure</span> : null}</div>
+                          <div className="ransbid">{ans && ans.bid ? (s.choices ? ans.bid : pretty(ans.bid)) : "not yet"}</div>
+                          {ans && ans.meaning ? <div className="ransmean">{ans.meaning}</div> : null}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rnote"><b>System note · </b>{s.note}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // sync
+  const code = (function () { try { return btoa(unescape(encodeURIComponent(JSON.stringify({ bids: mine, randSeed, randCount })))); } catch (e) { return ""; } })();
+  function doImport() {
+    try {
+      const obj = JSON.parse(decodeURIComponent(escape(atob(importText.trim()))));
+      const pb = obj.bids || obj;
+      setPartner(pb); saveBlob(partnerName, pb);
+      if (obj.randSeed) { setRandSeed(obj.randSeed); setRandCount(obj.randCount || 0); saveMeta({ randSeed: obj.randSeed, randCount: obj.randCount || 0 }); }
+      setSyncMsg("Loaded — check the Report tab.");
+    } catch (e) { setSyncMsg("Couldn't read that code."); }
+  }
+  return (
+    <div className="wrap">
+      {Header}
+      <div className="synccard">
+        <h3>Your code</h3>
+        <p>If shared storage isn't syncing across your accounts (or you've self-hosted this file), copy this and send it to {partnerName}. They paste it below to load your bids — and the same random deals — into their report.</p>
+        <textarea readOnly value={code} onClick={(e) => e.target.select()} className="codebox" />
+        <button className="primary" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(code); setSyncMsg("Copied."); }}>Copy code</button>
+      </div>
+      <div className="synccard">
+        <h3>Load {partnerName}'s code</h3>
+        <textarea value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={"Paste " + partnerName + "'s code here…"} className="codebox" />
+        <div className="syncrow"><button className="primary" onClick={doImport}>Load into report</button>{syncMsg && <span className="syncmsg">{syncMsg}</span>}</div>
+      </div>
+      <p className="fine">
+        <b>Sharing:</b> in Claude, click Publish and send {partnerName} the link — don't unpublish until after the tournament (it wipes saved data). <b>To make it permanent and subscription-proof:</b> download this file and drop it on GitHub Pages / Netlify / Vercel; it runs anywhere, and the code-exchange above keeps you in sync with no account needed.
+      </p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+</script>
+</body>
+</html>
